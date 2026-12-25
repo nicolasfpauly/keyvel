@@ -178,14 +178,21 @@ static void kv_event(int id, int32_t arg)
         char h[KV_CAL_HEX + 2];
         if (op1_setting_get_str("keyvel", "cal", h, sizeof h) == KV_CAL_HEX) kv_cal_decode(&kv_c, h);
         loadv();
-        if(op1_setting_get("kbarea","tab",1)!=1)op1_setting_set_later("kbarea","tab",1);
+
         kv_read_settings();
         kv_service();
     } else if (id == OP1_EV_SETTING)
         kv_read_settings();
     else if (id == OP1_EV_SERVICE){kv_service();kv_read_settings();}
-    else if(id==OP1_EV_SLOT||id==OP1_EV_NOTES_RESET||id==OP1_EV_MODE||id==OP1_EV_DISK){heldv=0;restorev();kv_read_settings();}
+    else if(id==OP1_EV_SLOT||id==OP1_EV_NOTES_RESET||id==OP1_EV_MODE||id==OP1_EV_DISK){heldv=0;restorev();kv_read_settings();
+        if(id==OP1_EV_DISK||(id==OP1_EV_MODE&&velocity_page!=arg+1))close_velocity(0);}
 }
 
+static void velocity_overlay(void *r,int32_t screen){
+    (void)screen;
+    if(r&&velocity_page&&VMODE==velocity_page-1&&!kn_kbarea_shown){
+        kb_cover(r);vp_draw(0,16);
+    }
+}
 const op1_feature_t FEATURE_keyvel = { .api = OP1_FEATURE_API, .priority = 15, .input=inputv, .name = "keyvel",
-                                       .page=&vpage, .claims=vc_claim, .tick = kv_tick, .event = kv_event };
+                                       .overlay=velocity_overlay, .tick = kv_tick, .event = kv_event };

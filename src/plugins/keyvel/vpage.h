@@ -1,4 +1,4 @@
-/* NFP490 beta 25, keyboard tab 1. Keep the original keyvel identity and calibration. */
+/* HK 3.4 beta 25, velocity overlay. Keep the original keyvel identity and calibration. */
 #include "../expression/ui.h"
 typedef struct {int lo,hi,curve,target;} vcfg;
 static vcfg vs[16];
@@ -82,7 +82,3 @@ static void vp_draw(void *scr,int dt){
  }
  aa_ring(r,242<<10,120<<10,0x480,0,off?kb_lane_d[k]:kb_lane[k],kb_black);
 }
-static void vp_init(void *s){(void)s;}
-static const op1_screen_t vps={vp_init,vp_draw};
-static const op1_page_t vpage={OP1_PAGE_KBAREA|1,0,&vps,vp_push,vp_turn};
-static const char *const vc_claim[]={"kbarea:scale",0};

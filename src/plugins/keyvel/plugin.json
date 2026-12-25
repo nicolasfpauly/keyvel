@@ -7,8 +7,6 @@
   ],
   "loadable": true,
   "author": "Hundekraft",
-  "version": "9",
-  "claims": [
-    "kbarea:scale"
-  ]
+  "version": "10",
+  "claims": []
 }

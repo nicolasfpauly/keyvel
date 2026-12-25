@@ -15,8 +15,9 @@ static int16_t words[3][8][8],range[]={0,32767,0,0};
 #define VFX(s,g) fx
 #define op1_current_slot() 2
 volatile uint8_t kn_kbarea_shown;
-typedef struct {int type,code,pressed,shift;} op1_input;
+typedef struct {int type,code,pressed,shift,delta;} op1_input;
 enum { OP1_IN_KEY, OP1_IN_KNOB };
+static void vp_turn(int k,int d){}
 static void vp_push(int n){}
 static void op1_screen_redraw(void){}
 #include "plugins/keyvel/route.h"

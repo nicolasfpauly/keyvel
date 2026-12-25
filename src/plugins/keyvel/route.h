@@ -1,4 +1,4 @@
-/* HK beta 25 NFP490 Classic. Temporary first-page locks based on seq/plk.c and
+/* HK beta 25 standard firmware. Temporary first-page locks based on seq/plk.c and
    kennel/kn_midi.c (Hundekraft, xoza, tencur). GPL-3.0-or-later. */
 extern volatile uint8_t kn_kbarea_shown;
 #ifndef HOST_VEL
@@ -47,21 +47,46 @@ static int applyv(int dest,int value){
  lockv.base=w[k];lockv.last=lo+(hi-lo)*value/127;
  lockv.live=1;w[k]=lockv.last;return 1;
 }
-/* Leave the press and the queued long-press reload to kbarea. A second
-   down before release is its synthetic reload, never a short tap. */
-static int drum_pending;
+/* The standard Keyboard Area owns T1 (Scale), T2, T3 and T4.
+   Let it handle the mode press and the queued 2 s reload. On release,
+   suspend its current tab until a T key or mode key returns control. */
+static volatile int velocity_page; /* 0 closed, 1 synth, 2 drum */
+static int suspended, pending;
+static unsigned vp_held;
+static void close_velocity(int resume){
+ if(!velocity_page)return;
+ velocity_page=0;
+ if(resume&&suspended&&!kn_kbarea_shown)kn_kbarea_shown=suspended;
+ suspended=0;
+ vp_push(-2);
+ op1_screen_redraw();
+}
 static int inputv(const op1_input *in){
- int c=in->code;
- if(in->type==OP1_IN_KEY&&c==3){
-  if(in->pressed)drum_pending=(in->shift&&!drum_pending&&!kn_kbarea_shown)?1:-1;
-  else {
-   if(drum_pending==1&&VMODE==1&&KV_BANK==1&&!kn_kbarea_shown){
-    vp_push(-1);
-    kn_kbarea_shown=1;
-    op1_screen_redraw();
-   }
-   drum_pending=0;
+ int c=in->code,key=in->type==OP1_IN_KEY;
+ if(key&&in->pressed&&(c<=5||c==21||c==43||c==44||(c>=6&&c<=9))){
+  int was_open=velocity_page||kn_kbarea_shown;
+  close_velocity(1);
+  if(c==2||c==3)pending=(in->shift&&!was_open&&!pending)?c:-1;
+  else pending=0;
+ }
+ if(key&&(c==2||c==3)&&!in->pressed){
+  if(pending==c&&VMODE==c-2&&KV_BANK==c-2&&
+     (c==2?kn_kbarea_shown!=0:kn_kbarea_shown==0)){
+   suspended=kn_kbarea_shown;
+   kn_kbarea_shown=0;
+   vp_push(-1);
+   velocity_page=c-1;
+   op1_screen_redraw();
   }
+  pending=0;
+ }
+ if(key&&c>=59&&c<=62){
+  unsigned bit=1u<<(c-59);
+  if(!in->pressed&&(vp_held&bit)){vp_held&=~bit;return 1;}
+  if(velocity_page&&in->pressed){restorev();vp_held|=bit;vp_push(c-59);return 1;}
+ }
+ if(velocity_page&&in->type==OP1_IN_KNOB&&(unsigned)c<4){
+  restorev();vp_turn(c,in->delta);return 1;
  }
  if(in->type==OP1_IN_KEY&&((c>=13&&c<=15)||(c>=22&&c<=32)||(c>=39&&c<=42)||(c>=48&&c<=53))){
   uint32_t bit=1u<<(c>=48?c-30:c>=39?c-25:c>=22?c-19:c-13);
@@ -70,12 +95,5 @@ static int inputv(const op1_input *in){
   return 0;
  }
  if(in->type==OP1_IN_KNOB||in->pressed)restorev();
- // Priority 15 precedes kbarea (20). Dismiss our page before the
- // original T key is processed, without injecting a second key event.
- if(in->type==OP1_IN_KEY&&in->pressed&&kn_kbarea_shown==1&&c>=6&&c<=9){
-  kn_kbarea_shown=0;
-  vp_push(-2);
-  op1_screen_redraw();
- }
  return 0;
 }
