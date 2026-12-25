@@ -110,6 +110,11 @@ static void kv_tick(const op1_beat_t *beat)
 /* KeyHandler thread: a keyboard key-down */
 #include "vpage.h"
 #include "route.h"
+/* Synth and Drum share the same accelerometer response. Only the
+   curve, limits and target are selected by slot. */
+static kv_settings touch_settings(vcfg c){
+    return (kv_settings){8,c.curve==1?0:2,c.lo};
+}
 static int kv_velocity(int key, int velocity)
 {
     if (!kv_active || kv.n == 0 || kv_blocks - kv_last_blk > 20) return velocity;   /* not running, or no fresh samples */
@@ -120,7 +125,7 @@ static int kv_velocity(int key, int velocity)
     const uint32_t c0 = CYCLES_NOW();                                     /* WAIT: the strike's samples arrive */
     while (kv.n - n0 < KV_WAIT && CYCLES_NOW() - c0 < KV_WAIT_CYC) { }   /* kv.n is volatile */
 
-    const kv_settings local={8,cfg.curve==1?0:2,cfg.lo};
+    const kv_settings local=touch_settings(cfg);
     const int v = kv_estimate(&kv, n0, key, &local, kv_gain(&kv_c, key));
     if (kv_c.running && kv_cal_add(&kv_c, key, kv.last_x)) kv_save = 1;
     kv_d.cal = kv_c.running ? 1 : kv_c.have ? 2 : 0; kv_d.cal_n = kv_c.n;
@@ -158,7 +163,8 @@ static void kv_service(void)
 
 static void kv_read_settings(void){
  vcfg v=vs[vindex()];
- kv_d.sens=8;kv_d.curve=v.curve==1?0:2;kv_d.floor_v=v.lo;
+ kv_settings touch=touch_settings(v);
+ kv_d.sens=touch.sens;kv_d.curve=touch.curve;kv_d.floor_v=touch.floor_v;
  int on=v.curve||kv_c.running;
  kv_want=on;op1_key_velocity.fn=on?kv_velocity:0;
 }
@@ -171,15 +177,13 @@ static void kv_event(int id, int32_t arg)
         op1_key_velocity.diag = &kv_d;
         char h[KV_CAL_HEX + 2];
         if (op1_setting_get_str("keyvel", "cal", h, sizeof h) == KV_CAL_HEX) kv_cal_decode(&kv_c, h);
-        kc_load();
-        kc_ready=op1_drum_bus_hook(kc_bus)==0;
         loadv();
         if(op1_setting_get("kbarea","tab",1)!=1)op1_setting_set_later("kbarea","tab",1);
         kv_read_settings();
         kv_service();
     } else if (id == OP1_EV_SETTING)
         kv_read_settings();
-    else if (id == OP1_EV_SERVICE){kv_service();kv_read_settings();if(kn_kbarea_shown==1&&KV_BANK==1)group_edit(0,0);}
+    else if (id == OP1_EV_SERVICE){kv_service();kv_read_settings();}
     else if(id==OP1_EV_SLOT||id==OP1_EV_NOTES_RESET||id==OP1_EV_MODE||id==OP1_EV_DISK){heldv=0;restorev();kv_read_settings();}
 }
 
