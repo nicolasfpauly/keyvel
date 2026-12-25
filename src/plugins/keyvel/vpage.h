@@ -1,37 +1,70 @@
 /* NFP beta 24, keyboard tab 1. Keep the original keyvel identity and calibration. */
 #include "../expression/ui.h"
 typedef struct {int lo,hi,curve,target;} vcfg;
-static vcfg vs[8];
+static vcfg vs[16];
+#ifndef KV_BANK
+#define KV_BANK (*(volatile int *)0x01DE4C40)
+#define KV_DRUM_SLOT (*(volatile int *)0xFF8016D8)
+#endif
+static int vindex(void){
+ return KV_BANK==1 ? 8+(KV_DRUM_SLOT&7) : (op1_current_slot() & 7);
+}
+static void vkey(char *k,int i){
+ if(i>=8)k[3]='d';
+ k[4]+=i&7;
+}
 static int acc4[4];
 static int clipv(int n,int l,int h){return n<l?l:n>h?h:n;}
+#include "classic_choke.h"
+#ifndef KV_PAD
+#define KV_PAD (*(volatile int *)0xFF801044)
+#endif
+
+static volatile int shown_group=-1,shown_pad=-1,shown_slot=-1;
+static void group_edit(int delta,int cycle){
+ int pad=KV_PAD,slot=KV_DRUM_SLOT&7;
+ int g=kc_group(slot,pad,-1);
+ if(g>=0&&(cycle||delta)){
+  int next=cycle?(g+1)%5:clipv(g+delta,0,4);
+  if(next!=g)g=kc_group(slot,pad,next);
+ }
+ if(shown_pad!=pad||shown_slot!=slot||shown_group!=g){
+  shown_pad=pad;shown_slot=slot;shown_group=g;
+  acc4[3]=0;
+  op1_screen_redraw();
+ }
+}
 static void loadv(void){
- for(int i=0;i<8;i++){
-  char k[]="vel30"; k[4]+=i;
+ for(int i=0;i<16;i++){
+  char k[]="vel30"; vkey(k,i);
   int v=op1_setting_get("keyvel",k,-1);
   vcfg c={v&127,(v>>7)&127,(v>>14)&3,(v>>16)&15};
   if(v<0||c.lo>c.hi||c.curve>2||c.target>8)c=(vcfg){0,127,0,0};
+  if(i>=8)c.target=0;
   vs[i]=c;
  }
 }
 static void savev(int i){
- char k[]="vel30"; k[4]+=i;vcfg v=vs[i];
+ char k[]="vel30"; vkey(k,i);vcfg v=vs[i];
  op1_setting_set_later("keyvel",k,v.lo|(v.hi<<7)|(v.curve<<14)|(v.target<<16));
  op1_screen_redraw();
 }
 static void vp_push(int n){
  if(n==-1){for(int j=0;j<4;j++)acc4[j]=0;return;}
  if(n!=3)return;
- int i=op1_current_slot()&7,t=vs[i].target;
+ int i=vindex(),t=vs[i].target;
+ if(i>=8){group_edit(0,1);return;}
  vs[i].target=t==0?1:t<=4?t+4:0;
  savev(i);
 }
 static void vp_turn(int k,int d){
  if((unsigned)k>3)return;
- int i=op1_current_slot()&7;vcfg *v=&vs[i];
+ int i=vindex();vcfg *v=&vs[i];
  acc4[k]+=d;int st=acc4[k]/1024;acc4[k]%=1024;if(!st)return;
  if(k==1)v->lo=clipv(v->lo+st,0,v->hi);
  if(k==2)v->hi=clipv(v->hi+st,v->lo,127);
  if(k==0)v->curve=clipv(v->curve+st,0,2);
+ if(k==3&&i>=8){group_edit(st,0);return;}
  if(k==3)v->target=clipv(v->target+st,0,8);
  savev(i);
 }
@@ -44,10 +77,18 @@ static void vp_draw(void *scr,int dt){
  (void)scr;(void)dt;
  void *r=op1_raster();if(!r)return;
  static const char *const curves[]={"OFF","SOFT","HARD"};
- vcfg v=vs[op1_current_slot()&7];char s[5];int off=!v.curve;
+ vcfg v=vs[vindex()];char s[5];int off=!v.curve;
  line4(r,0,"CURVE",curves[v.curve],0);
  line4(r,1,"MINIMUM",digits3(s,v.lo),off);
  line4(r,2,"MAXIMUM",digits3(s,v.hi),off);
+ if(vindex()>=8){
+  int pad=shown_pad,g=shown_group;
+  char label[]="CHOKE 00";
+  if((unsigned)pad<24){label[6]+=(pad+1)/10;label[7]+=(pad+1)%10;}
+  else label[5]=0;
+  line4(r,3,label,g<0?"N/A":g?digits3(s,g):"OFF",0);
+  return;
+ }
  if(!v.target){line4(r,3,"TARGET","AMP",off);return;}
  line4(r,3,"TARGET","",off);
  // OP-1 wave and fx. A filled disc indicates the target encoder.

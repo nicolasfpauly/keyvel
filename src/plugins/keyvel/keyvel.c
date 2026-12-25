@@ -113,12 +113,13 @@ static void kv_tick(const op1_beat_t *beat)
 static int kv_velocity(int key, int velocity)
 {
     if (!kv_active || kv.n == 0 || kv_blocks - kv_last_blk > 20) return velocity;   /* not running, or no fresh samples */
-    if(!vs[op1_current_slot()&7].curve && !kv_c.running)return velocity;
+    const vcfg cfg=vs[vindex()];
+    if(!cfg.curve && !kv_c.running)return velocity;
     const uint32_t n0 = kv.n;
     kv_keydown(&kv);                                                      /* hold the tilt copy before the strike */
     const uint32_t c0 = CYCLES_NOW();                                     /* WAIT: the strike's samples arrive */
     while (kv.n - n0 < KV_WAIT && CYCLES_NOW() - c0 < KV_WAIT_CYC) { }   /* kv.n is volatile */
-    const vcfg cfg=vs[op1_current_slot()&7];
+
     const kv_settings local={8,cfg.curve==1?0:2,cfg.lo};
     const int v = kv_estimate(&kv, n0, key, &local, kv_gain(&kv_c, key));
     if (kv_c.running && kv_cal_add(&kv_c, key, kv.last_x)) kv_save = 1;
@@ -156,7 +157,7 @@ static void kv_service(void)
 }
 
 static void kv_read_settings(void){
- vcfg v=vs[op1_current_slot()&7];
+ vcfg v=vs[vindex()];
  kv_d.sens=8;kv_d.curve=v.curve==1?0:2;kv_d.floor_v=v.lo;
  int on=v.curve||kv_c.running;
  kv_want=on;op1_key_velocity.fn=on?kv_velocity:0;
@@ -170,14 +171,16 @@ static void kv_event(int id, int32_t arg)
         op1_key_velocity.diag = &kv_d;
         char h[KV_CAL_HEX + 2];
         if (op1_setting_get_str("keyvel", "cal", h, sizeof h) == KV_CAL_HEX) kv_cal_decode(&kv_c, h);
+        kc_load();
+        kc_ready=op1_drum_bus_hook(kc_bus)==0;
         loadv();
         if(op1_setting_get("kbarea","tab",1)!=1)op1_setting_set_later("kbarea","tab",1);
         kv_read_settings();
         kv_service();
     } else if (id == OP1_EV_SETTING)
         kv_read_settings();
-    else if (id == OP1_EV_SERVICE){kv_service();kv_read_settings();}
-    else if(id==OP1_EV_SLOT||id==OP1_EV_NOTES_RESET||id==OP1_EV_MODE||id==OP1_EV_DISK){heldv=0;restorev();}
+    else if (id == OP1_EV_SERVICE){kv_service();kv_read_settings();if(kn_kbarea_shown==1&&KV_BANK==1)group_edit(0,0);}
+    else if(id==OP1_EV_SLOT||id==OP1_EV_NOTES_RESET||id==OP1_EV_MODE||id==OP1_EV_DISK){heldv=0;restorev();kv_read_settings();}
 }
 
 const op1_feature_t FEATURE_keyvel = { .api = OP1_FEATURE_API, .priority = 15, .input=inputv, .name = "keyvel",

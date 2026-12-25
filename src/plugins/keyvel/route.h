@@ -45,8 +45,23 @@ static int applyv(int dest,int value){
  lockv.base=w[k];lockv.last=lo+(hi-lo)*value/127;
  lockv.live=1;w[k]=lockv.last;return 1;
 }
+/* Leave the press and the queued long-press reload to kbarea. A second
+   down before release is its synthetic reload, never a short tap. */
+static int drum_pending;
 static int inputv(const op1_input *in){
  int c=in->code;
+ if(in->type==OP1_IN_KEY&&c==3){
+  if(in->pressed)drum_pending=(in->shift&&!drum_pending&&!kn_kbarea_shown)?1:-1;
+  else {
+   if(drum_pending==1&&VMODE==1&&KV_BANK==1&&!kn_kbarea_shown){
+    group_edit(0,0);
+    vp_push(-1);
+    kn_kbarea_shown=1;
+    op1_screen_redraw();
+   }
+   drum_pending=0;
+  }
+ }
  if(in->type==OP1_IN_KEY&&((c>=13&&c<=15)||(c>=22&&c<=32)||(c>=39&&c<=42)||(c>=48&&c<=53))){
   uint32_t bit=1u<<(c>=48?c-30:c>=39?c-25:c>=22?c-19:c-13);
   if(in->pressed)heldv|=bit;else heldv&=~bit;
