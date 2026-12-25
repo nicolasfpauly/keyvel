@@ -1,0 +1,14 @@
+{
+  "name": "keyvel",
+  "kind": "feature",
+  "symbol": "FEATURE_keyvel",
+  "sources": [
+    "keyvel.c"
+  ],
+  "loadable": true,
+  "author": "Hundekraft",
+  "version": "6",
+  "claims": [
+    "kbarea:scale"
+  ]
+}
