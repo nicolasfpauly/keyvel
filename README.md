@@ -22,7 +22,7 @@ Press orange to move between amplitude, synth and effect. Turn orange to choose 
 
 Try an active effect with a clearly audible parameter. Play softly and then harder. The temporary parameter change is released when you let go of the last held key. Some engines and linked parameters cannot be targeted.
 
-Host previews use example settings and an approximation of the device font.
+Host previews use example settings and OG UI Rounded V5 on a 320 × 160 grid.
 
 ## Install
 
