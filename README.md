@@ -1,10 +1,10 @@
 # Keyvel
 
-OP-1 original · Hundekraft 3.4 beta 25 (standard) · v10
+OP-1 original · Hundekraft 3.4 beta 27 (standard) · v14
 
 ## One velocity layout for Synth and Drum
 
-Tap **Shift + Synth** or **Shift + Drum**. The velocity page opens on release. Both pages use the same four controls, the same calibration and fixed sensitivity **8**. Each slot remembers its own choices.
+Tap **Shift + Synth** or **Shift + Drum**. The velocity page opens on the first frame, before release. With Curve off, the engine and FX symbols dim along with Target. Both pages use the same four controls, the same calibration and fixed sensitivity **8**. Each slot remembers its own choices.
 
 | Encoder | Synth | Drum |
 | --- | --- | --- |
@@ -47,11 +47,11 @@ Host previews use example settings and OG UI Rounded V5 on a 320 × 160 grid.
 
 [keyvel.knl](dist/keyvel.knl)
 
-Replace any existing keyvel.knl with v10. Keep Scale installed. In Synth, T1–T4 return to the standard Keyboard Area tabs. Keyvel no longer claims the Scale tab. Expression is optional.
+Replace any existing keyvel.knl with v14. T1–T4 close KeyVel and go straight to the corresponding instrument page. Shift combinations retain their usual instrument behaviour. Expression is optional.
 
 These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded.
 
-Built with the standard Hundekraft 3.4 beta 25 SDK (release `8aeda7d67585af3d`). No NFP firmware required. Host checks passed for loading, relocation and validation against the standard core. Audio and gestures still need testing on an OP-1. Other betas are unverified.
+Built with the standard Hundekraft 3.4 beta 27 SDK. No NFP firmware required. Test audio and gestures on the instrument.
 
 ## Build
 
